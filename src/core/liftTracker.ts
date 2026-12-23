@@ -11,6 +11,8 @@ export interface LiftShape {
   gondola: boolean;
   /** 아래 → 위 순서 */
   line: XY[];
+  /** 줄의 점마다 땅 높이 (m) */
+  heights: number[];
   box: Box;
   length: number;
 }

@@ -1,4 +1,4 @@
-import { boxOf, distToLine, inBox, inRing, LocalPlane, median, type Box, type XY } from './geo';
+import { boxOf, distToLine, inBox, inRing, LocalPlane, median, nearestOn, type Box, type XY } from './geo';
 import { LiftTracker, pickRides, type LiftRide, type LiftShape } from './liftTracker';
 import type { Activity, Coord, GpsPoint, Quality, Resort, RideStats, Segment } from './types';
 
@@ -24,8 +24,10 @@ const REANCHOR_AFTER = 5;
 const STILL_SPEED = 0.7;
 /** 이보다 빠르면 미끄러지는 중으로 본다 (m/s) */
 const GLIDE_SPEED = 2;
-/** 이만큼 서 있으면 쉬는 것으로 본다 (ms) */
-const REST_MS = 120_000;
+/** 스키장을 떠나기 전, 이만큼 활강하지 않았으면 장비를 벗은 것으로 본다 (ms) */
+const PACK_MS = 30_000;
+/** 활강과 리프트 사이에 이만큼 멀리 갔다 왔으면 차를 탄 것으로 본다 (m) */
+const FAR = 1_000;
 /** 슬로프·리프트에서 이만큼 멀어지면 스키장을 떠난 것으로 본다 (m) */
 const AWAY = 300;
 /** 고도 이동평균의 앞뒤 폭 (ms) */
@@ -41,6 +43,8 @@ interface Shape {
   name: string | null;
   area: boolean;
   line: XY[];
+  /** 줄의 점마다 땅 높이 (m) */
+  heights: number[];
   box: Box;
 }
 
@@ -72,6 +76,11 @@ export class RideEngine {
   /** 수평 오차를 1m 단위로 센 것 */
   private readonly accCounts = new Array<number>(MAX_ACC + 1).fill(0);
   private altDone = 0;
+  /** 마지막 고도를 어디서 얻었는지. 아직 없으면 null */
+  private altFrom: 'gps' | 'map' | null = null;
+  private gpsAltSeen = false;
+  /** 이 폰의 고도와 지도 고도의 차이 (m) */
+  private altShift = 0;
   private trackDone = 0;
 
   private plane: LocalPlane | null = null;
@@ -232,11 +241,48 @@ export class RideEngine {
     this.y.push(y);
     this.step.push(step);
     this.speed.push(speed);
-    const hasAlt = p.alt != null && Number.isFinite(p.alt);
-    this.rawAlt.push(hasAlt ? p.alt! : 0);
-    const altAcc = p.altAcc != null && p.altAcc > 0 ? p.altAcc : 10;
-    this.altWeight.push(hasAlt ? 1 / Math.max(altAcc, 3) ** 2 : 0);
+    this.acceptAlt(p, x, y);
     this.accCounts[Math.round(p.acc!)]!++;
+  }
+
+  /** 폰이 고도를 못 주면 가장 가까운 슬로프나 리프트의 땅 높이로 대신한다 */
+  private acceptAlt(p: GpsPoint, x: number, y: number) {
+    const n = this.rawAlt.length;
+    if (p.alt != null && Number.isFinite(p.alt)) {
+      // 폰의 고도와 지도의 고도는 기준이 달라서, 처음 받은 순간 앞서 쓴 값들을 폰 기준으로 옮긴다
+      if (!this.gpsAltSeen && n > 0) this.rebaseAlt(this.altFrom ? p.alt - this.rawAlt[n - 1]! : 0, p.alt);
+      this.gpsAltSeen = true;
+      this.altFrom = 'gps';
+      this.rawAlt.push(p.alt);
+      this.altWeight.push(1 / Math.max(p.altAcc != null && p.altAcc > 0 ? p.altAcc : 10, 3) ** 2);
+      return;
+    }
+    const ground = this.site && groundAt(x, y, this.site);
+    if (ground == null) {
+      this.rawAlt.push(this.rawAlt[n - 1] ?? 0);
+      this.altWeight.push(0);
+      return;
+    }
+    if (this.altFrom === 'gps') {
+      const before = groundAt(this.x[n - 1]!, this.y[n - 1]!, this.site!);
+      if (before != null) this.altShift = this.rawAlt[n - 1]! - before;
+    } else if (this.altFrom === null) {
+      this.rebaseAlt(0, ground);
+    }
+    this.altFrom = 'map';
+    this.rawAlt.push(ground + this.altShift);
+    this.altWeight.push(1 / 15 ** 2);
+  }
+
+  /** 지금까지의 고도를 옮기고 다시 계산하게 한다. 고도가 한 번도 없었던 앞부분은 fill로 채운다 */
+  private rebaseAlt(shift: number, fill: number) {
+    for (let i = 0; i < this.rawAlt.length; i++) {
+      if (this.altFrom === null) this.rawAlt[i] = fill;
+      else this.rawAlt[i]! += shift;
+      if (this.altFrom === null) this.altWeight[i] = 1e-9;
+    }
+    this.altDone = 0;
+    this.measured.clear();
   }
 
   /** 도플러 속도가 믿을 만하면 돌려주고, 아니면 null */
@@ -400,8 +446,8 @@ export class RideEngine {
 
   /** 두 리프트 사이의 활강 한 번. 중간의 짧은 오르막이나 휴식은 끊지 않는다. */
   private findRun(pv: number[], from: number, end: number): [number, number] | null {
-    const last = end === this.size - 1;
-    const to = last ? this.beforeLeaving(from, end) : end;
+    const to = this.beforeLeaving(from, end, end === this.size - 1 ? AWAY : FAR);
+    const last = end === this.size - 1 || to < end;
     const down = within(pv, from, to).filter(
       ([p, q]) => this.alt[p]! - this.alt[q]! >= 12 && this.pathLength(p, q) >= 80 && !this.awayFromSite(p, q),
     );
@@ -427,21 +473,26 @@ export class RideEngine {
     return b > a ? [a, b] : null;
   }
 
-  /** 스키장을 떠났다면, 떠나기 전 마지막으로 쉰 때(주차장, 장비 정리)까지만 남긴다 */
-  private beforeLeaving(from: number, to: number): number {
+  /**
+   * 스키장을 떠났다면, 떠나기 전에 마지막으로 활강을 멈춘 때(장비를 벗고 차에 싣는 동안)까지만 남긴다.
+   * 멈춘 적이 없으면 마지막으로 슬로프에 있던 때까지 남긴다.
+   */
+  private beforeLeaving(from: number, to: number, limit: number): number {
     if (!this.site) return to;
     const hop = 5;
     let i = from;
-    while (i <= to && nearest(this.x[i]!, this.y[i]!, this.site) <= AWAY) i += hop;
+    while (i <= to && nearest(this.x[i]!, this.y[i]!, this.site) <= limit) i += hop;
     if (i > to) return to;
-    let end = i;
-    let still = -1;
+    let end = -1;
+    let slow = -1;
     for (let j = from; j <= i; j++) {
-      if (this.calm[j]! >= STILL_SPEED) still = -1;
-      else if (still < 0) still = j;
-      else if (this.t[j]! - this.t[still]! >= REST_MS) end = still;
+      if (this.calm[j]! >= GLIDE_SPEED) slow = -1;
+      else if (slow < 0) slow = j;
+      else if (this.t[j]! - this.t[slow]! >= PACK_MS) end = slow;
     }
-    return end;
+    if (end >= 0) return end;
+    while (i > from && nearest(this.x[i]!, this.y[i]!, this.site) > 40) i--;
+    return i;
   }
 
   /** i번째 값까지 실제로 이동한 거리. 서 있을 때의 흔들림은 0으로 본다 */
@@ -561,6 +612,7 @@ export class RideEngine {
         name: l.name,
         gondola: l.type === 'gondola' || l.type === 'cable_car',
         line: xy,
+        heights: up.map((c) => c[2]),
         box: boxOf(xy),
         length,
       };
@@ -570,7 +622,7 @@ export class RideEngine {
       lifts,
       slopes: resort.slopes.map((s) => {
         const xy = line(s.coords);
-        return { name: s.name, area: s.area, line: xy, box: boxOf(xy) };
+        return { name: s.name, area: s.area, line: xy, heights: s.coords.map((c) => c[2]), box: boxOf(xy) };
       }),
       trackers: lifts.flatMap((l) => [
         new LiftTracker(l, false, this.t),
@@ -643,6 +695,29 @@ function nearest(x: number, y: number, site: Site): number {
     if (inBox(x, y, s.box, best)) best = Math.min(best, distToLine(x, y, s.line));
   }
   return best;
+}
+
+/** 가장 가까운 슬로프나 리프트의 땅 높이. 근처에 아무것도 없으면 null */
+function groundAt(x: number, y: number, site: Site): number | null {
+  let best = AWAY;
+  let height: number | null = null;
+  for (const s of [...site.lifts, ...site.slopes]) {
+    if (!inBox(x, y, s.box, best)) continue;
+    const { dist, along } = nearestOn(x, y, s.line);
+    if (dist >= best) continue;
+    best = dist;
+    let i = 1;
+    let walked = 0;
+    let len = 0;
+    for (; i < s.line.length; i++) {
+      len = Math.hypot(s.line[i]![0] - s.line[i - 1]![0], s.line[i]![1] - s.line[i - 1]![1]);
+      if (walked + len >= along || i === s.line.length - 1) break;
+      walked += len;
+    }
+    const u = len > 0 ? Math.min(1, (along - walked) / len) : 0;
+    height = s.heights[i - 1]! + (s.heights[i]! - s.heights[i - 1]!) * u;
+  }
+  return height;
 }
 
 export function analyzeRide(points: Iterable<GpsPoint>, resorts: readonly Resort[]): RideStats {

@@ -33,6 +33,8 @@ npx expo prebuild --platform android
 cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a
 ```
 
+빌드 명령 앞에 `EXPO_PUBLIC_DEMO=1`을 붙이면 데모 버튼이 들어가서, 에뮬레이터로 화면을 볼 수 있습니다.
+
 `android/app/build/outputs/apk/release/app-release.apk`가 나옵니다. 테스트용 키로 서명되므로 스토어에는 올릴 수 없고,
 나중에 정식 키로 서명한 앱을 설치하려면 이 앱을 먼저 지워야 합니다(폰 안의 기록도 지워지니 GPX로 먼저 내보내기).
 

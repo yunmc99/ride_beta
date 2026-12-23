@@ -40,6 +40,32 @@ describe('예외 상황', () => {
     expect(stats.maxSpeed * 3.6).toBeLessThan(truth.maxSpeed * 3.6 + 8);
   });
 
+  test.each(RESORTS.map((r) => [r.name, r] as const))('%s: 쉬지 않고 바로 차를 타도 많이 섞이지 않는다', (_, r) => {
+    const plan = dayPlan(r, 6, 3).filter((s) => s.do !== 'rest');
+    const { points, truth } = simulate(
+      r,
+      [...plan, { do: 'rest', sec: 40 }, { do: 'drive', km: 10, speed: 20 }],
+      NOISE.typical,
+      5,
+    );
+    const stats = analyzeRide(points, RESORTS);
+    expect(stats.runCount).toBe(truth.runs);
+    expect(off(stats.runDistance, truth.runDistance)).toBeLessThan(0.05);
+    expect((stats.maxSpeed - truth.maxSpeed) * 3.6).toBeLessThan(8);
+  });
+
+  test.each(RESORTS.map((r) => [r.name, r] as const))('%s: 고도가 없거나 늦게 잡혀도 센다', (_, r) => {
+    const { points, truth } = simulate(r, dayPlan(r, 6, 3), NOISE.typical, 5);
+    const hide = (until: number) => points.map((p, i) => (i < until ? { ...p, alt: null, altAcc: null } : p));
+    for (const until of [600, points.length]) {
+      const stats = analyzeRide(hide(until), RESORTS);
+      expect(stats.runCount).toBe(truth.runs);
+      expect(stats.liftCount).toBe(truth.lifts);
+      expect(off(stats.runDistance, truth.runDistance)).toBeLessThan(0.05);
+      expect(off(stats.vertical, truth.vertical)).toBeLessThan(0.1);
+    }
+  });
+
   test('곤돌라를 타고 내려온 것은 활강이 아니다', () => {
     const gondola = high1.lifts.find((l) => l.type === 'gondola')!;
     const { stats } = run([

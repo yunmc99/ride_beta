@@ -12,7 +12,7 @@ import { Avatar } from '../ui/Avatar';
 import { Hero } from '../ui/Stat';
 import { color } from '../ui/theme';
 
-const DEMO = __DEV__ || Platform.OS === 'web';
+const DEMO = __DEV__ || Platform.OS === 'web' || process.env.EXPO_PUBLIC_DEMO === '1';
 
 const PROBLEM: Record<Exclude<StartResult, 'ok'>, string> = {
   denied: '위치 권한이 꺼져 있어 기록할 수 없어요. 설정에서 위치를 "앱을 사용하는 동안"으로 바꿔 주세요.',
