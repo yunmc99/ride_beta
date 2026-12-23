@@ -12,6 +12,7 @@ import {
   Text,
   useWindowDimensions,
   View,
+  type GestureResponderEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { storage, type Profile } from '../storage';
@@ -102,13 +103,20 @@ function Drawer({ profile, onClosed }: { profile: Profile; onClosed: () => void 
   }, []);
 
   const pan = useMemo(() => {
+    // 폰이 버벅이면 움직임이 몇 개만 전달된다. 그래도 맞게 재도록 처음 손을 댄 자리에서부터 직접 잰다
+    let startX = 0;
+    const moved = (e: GestureResponderEvent) => e.nativeEvent.pageX - startX;
     const release = (dx: number, vx: number) => (dx > width * 0.3 || vx > 0.5 ? close() : settle(0));
     return PanResponder.create({
+      onStartShouldSetPanResponderCapture: (e) => {
+        startX = e.nativeEvent.pageX;
+        return false;
+      },
       // 오른쪽으로 끌 때만 가로챈다. 그냥 누르는 것은 메뉴 항목으로 간다
       onMoveShouldSetPanResponderCapture: (_, g) => !closing.current && g.dx > 8 && g.dx > Math.abs(g.dy),
-      onPanResponderMove: (_, g) => x.setValue(Math.min(width, Math.max(0, g.dx))),
-      onPanResponderRelease: (_, g) => release(g.dx, g.vx),
-      onPanResponderTerminate: (_, g) => release(g.dx, 0),
+      onPanResponderMove: (e) => x.setValue(Math.min(width, Math.max(0, moved(e)))),
+      onPanResponderRelease: (e, g) => release(moved(e), g.vx),
+      onPanResponderTerminate: () => release(0, 0),
     });
   }, [width]);
 
