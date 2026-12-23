@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clock, km, kmh, meters } from '../core/format';
 import type { Segment } from '../core/types';
 import { storage } from '../storage';
-import { isTracking, startTracking, stopTracking } from '../tracking';
+import { stopTracking } from '../tracking';
 import { useLiveRide } from '../tracking/useLiveRide';
 import { HoldButton } from '../ui/HoldButton';
 import { Hero, Stat } from '../ui/Stat';
@@ -17,9 +17,7 @@ export default function RideScreen() {
   const { live, finish } = useLiveRide(ride);
 
   useEffect(() => {
-    if (!ride) return router.replace('/');
-    // 기록 중에 앱이 강제로 꺼졌다 켜진 경우 이어서 기록한다
-    void isTracking().then((on) => (on ? undefined : startTracking()));
+    if (!ride) router.replace('/');
   }, [ride]);
 
   if (!ride || !live) return null;

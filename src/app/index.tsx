@@ -17,6 +17,7 @@ const DEMO = __DEV__ || Platform.OS === 'web';
 const PROBLEM: Record<Exclude<StartResult, 'ok'>, string> = {
   denied: '위치 권한이 꺼져 있어 기록할 수 없어요. 설정에서 위치를 "앱을 사용하는 동안"으로 바꿔 주세요.',
   approximate: '대략적인 위치만 허용되어 있어요. 설정에서 "정확한 위치"를 켜 주세요.',
+  failed: '기록을 시작하지 못했어요. 앱을 껐다 켠 뒤 다시 눌러 주세요.',
   off: '휴대폰의 위치 서비스가 꺼져 있어요. 켠 다음 다시 시작해 주세요.',
 };
 

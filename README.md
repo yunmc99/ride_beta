@@ -50,7 +50,8 @@ npx eas-cli@latest build --profile preview --platform android
 ## 슬로프에서 확인할 것
 
 1. 첫 리프트를 타기 전에 "라이딩 시작"을 누르고 "앱을 사용하는 동안 허용"을 고른다.
-2. 화면을 끄고 평소처럼 탄다. **앱을 위로 밀어서 완전히 끄면 기록이 멈춘다.**
+2. 화면을 끄고 평소처럼 탄다. 아이폰은 앱을 위로 밀어서 완전히 끄면 기록이 멈춘다(안드로이드는 계속된다).
+   차를 타기 전에는 "끝내기"를 누른다.
 3. 탈 때마다 슬로프 이름과 횟수를 메모하고, 앱의 "한 번씩 보기"와 비교한다.
 4. 시작과 끝의 배터리 %를 적는다.
 5. 끝난 뒤 GPX로 내보낸다. `npm run replay -- 파일.gpx`로 같은 기록을 엔진에 다시 넣어볼 수 있다.
@@ -62,7 +63,7 @@ npx eas-cli@latest build --profile preview --platform android
 | 폴더 | 하는 일 |
 |---|---|
 | `src/core` | 기록 엔진. 화면과 폰 기능을 모르는 순수한 계산 코드 |
-| `src/tracking` | 백그라운드 GPS 기록, 실시간 화면 갱신, 데모 라이딩 |
+| `src/tracking` | 백그라운드 GPS 기록(안드로이드와 아이폰이 다름), 실시간 화면 갱신, 데모 라이딩 |
 | `src/storage` | 폰 안의 데이터베이스(SQLite) |
 | `src/app` | 화면 (Expo Router) |
 | `src/data/resorts.json` | 슬로프·리프트 좌표. `npm run resorts`로 새로 받는다 |

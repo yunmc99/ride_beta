@@ -1,8 +1,12 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { resumeTracking } from '../tracking';
 import { color } from '../ui/theme';
 
 export default function Layout() {
+  useEffect(() => void resumeTracking(), []);
+
   return (
     <>
       <StatusBar style="dark" />
