@@ -39,8 +39,8 @@ export default function RideScreen() {
     <View style={[styles.screen, { backgroundColor: activityColor[activity], paddingTop: insets.top + 16 }]}>
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.top}>
-          <Text style={styles.activity}>{activityLabel[activity]}</Text>
-          <Text style={styles.place}>{live.resortName ?? '스키장 밖'}</Text>
+          <Text style={styles.activity}>{live.lastFix === null ? '위치 찾는 중' : activityLabel[activity]}</Text>
+          <Text style={styles.place}>{live.resortName ?? (live.lastFix === null ? '' : '스키장 밖')}</Text>
         </View>
 
         <Hero label="총 이동거리" value={km(stats.free?.distance ?? stats.runDistance)} />
@@ -90,7 +90,7 @@ export default function RideScreen() {
 const averageSpeed = (s: Segment) => (s.movingMs > 0 ? s.distance / (s.movingMs / 1000) : 0);
 
 function signal(lastFix: number | null, acc: number | null): string {
-  if (lastFix === null) return 'GPS 신호를 찾는 중';
+  if (lastFix === null) return '하늘이 보이는 곳에 잠시 있어 주세요';
   const silent = Math.round((Date.now() - lastFix) / 1000);
   if (silent > 15) return `GPS 신호 없음 (${clock(silent * 1000)})`;
   return `GPS 오차 약 ${Math.round(acc ?? 0)}m`;

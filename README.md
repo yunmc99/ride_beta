@@ -24,13 +24,27 @@ npm run typecheck
 
 GPS 기록은 실제 폰에 설치해야 동작합니다. Expo Go 앱으로는 안 됩니다.
 
+### 안드로이드 설치 파일(APK) 만들기
+
+Java 17과 Android SDK가 있는 컴퓨터에서:
+
+```bash
+npx expo prebuild --platform android
+cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a
+```
+
+`android/app/build/outputs/apk/release/app-release.apk`가 나옵니다. 테스트용 키로 서명되므로 스토어에는 올릴 수 없고,
+나중에 정식 키로 서명한 앱을 설치하려면 이 앱을 먼저 지워야 합니다(폰 안의 기록도 지워지니 GPX로 먼저 내보내기).
+
+### Expo 서버에서 만들기 (아이폰 포함)
+
 ```bash
 npx eas-cli@latest login
 npx eas-cli@latest init
 npx eas-cli@latest build --profile preview --platform android
 ```
 
-아이폰은 Apple Developer 계정이 있어야 하고, 먼저 `npx eas-cli@latest device:create`로 폰을 등록한 뒤
+아이폰은 유료 Apple Developer 계정이 있어야 하고, 먼저 `npx eas-cli@latest device:create`로 폰을 등록한 뒤
 `--platform ios`로 빌드합니다.
 
 ## 슬로프에서 확인할 것
