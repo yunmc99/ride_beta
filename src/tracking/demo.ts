@@ -32,9 +32,9 @@ export function stopDemo() {
 export function addDemoHistory() {
   const day = 86_400_000;
   for (const [id, ago, runs, seed] of [
-    ['yongpyong', 2, 14, 1],
-    ['phoenix', 9, 11, 2],
-    ['konjiam', 12, 7, 3],
+    ['yongpyong', 2, 6, 1],
+    ['phoenix', 9, 5, 2],
+    ['konjiam', 12, 4, 3],
   ] as const) {
     const start = new Date(Date.now() - ago * day).setHours(9, 12, 0, 0);
     const resort = findResort(id)!;

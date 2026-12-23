@@ -1,26 +1,37 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clock, km, kmh, meters } from '../core/format';
 import type { Segment } from '../core/types';
-import { storage } from '../storage';
+import { storage, type Ride } from '../storage';
 import { stopTracking } from '../tracking';
 import { useLiveRide } from '../tracking/useLiveRide';
 import { HoldButton } from '../ui/HoldButton';
+import { StartButton } from '../ui/StartButton';
 import { Hero, Stat } from '../ui/Stat';
 import { activityColor, activityLabel, color } from '../ui/theme';
+import { TopBar } from '../ui/TopBar';
 
 export default function RideScreen() {
   const insets = useSafeAreaInsets();
-  const [ride] = useState(() => storage.activeRide());
+  const [ride, setRide] = useState(() => storage.activeRide());
+  if (ride) return <LiveRide ride={ride} />;
+  return (
+    <View style={[styles.idle, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 20 }]}>
+      <TopBar title="Ride" />
+      <View style={styles.idleBody}>
+        <StartButton active={false} onStarted={() => setRide(storage.activeRide())} />
+        <Text style={styles.idleText}>리프트를 타기 전에 눌러 주세요. 화면을 꺼도 끝낼 때까지 기록해요.</Text>
+      </View>
+    </View>
+  );
+}
+
+function LiveRide({ ride }: { ride: Ride }) {
+  const insets = useSafeAreaInsets();
   const { live, finish } = useLiveRide(ride);
-
-  useEffect(() => {
-    if (!ride) router.replace('/');
-  }, [ride]);
-
-  if (!ride || !live) return null;
+  if (!live) return null;
   const { stats, activity } = live;
   const runs = stats.segments.filter((s) => s.kind === 'run');
   const lastRun = runs[runs.length - 1];
@@ -34,12 +45,10 @@ export default function RideScreen() {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: activityColor[activity], paddingTop: insets.top + 16 }]}>
+    <View style={[styles.screen, { backgroundColor: activityColor[activity], paddingTop: insets.top + 8 }]}>
       <ScrollView contentContainerStyle={styles.body}>
-        <View style={styles.top}>
-          <Text style={styles.activity}>{live.lastFix === null ? '위치 찾는 중' : activityLabel[activity]}</Text>
-          <Text style={styles.place}>{live.resortName ?? (live.lastFix === null ? '' : '스키장 밖')}</Text>
-        </View>
+        <TopBar title={live.lastFix === null ? '위치 찾는 중' : activityLabel[activity]} />
+        <Text style={styles.place}>{live.resortName ?? (live.lastFix === null ? '' : '스키장 밖')}</Text>
 
         <Hero label="총 이동거리" value={km(stats.free?.distance ?? stats.runDistance)} />
 
@@ -97,9 +106,10 @@ function signal(lastFix: number | null, acc: number | null): string {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { paddingHorizontal: 24, paddingBottom: 24 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 24 },
-  activity: { fontSize: 24, fontWeight: '800', color: color.ink },
-  place: { fontSize: 16, color: color.ink },
+  idle: { flex: 1, backgroundColor: color.snow, paddingHorizontal: 24 },
+  idleBody: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  idleText: { fontSize: 17, lineHeight: 26, color: color.inkSoft, textAlign: 'center', marginTop: 28 },
+  place: { fontSize: 16, color: color.ink, marginBottom: 16 },
   free: { fontSize: 16, color: color.ink, marginTop: 6 },
   runCount: { fontSize: 28, fontWeight: '800', color: color.ink, marginTop: 4 },
   lastRun: { backgroundColor: color.ink, borderRadius: 20, paddingHorizontal: 20, paddingVertical: 16, marginTop: 20 },

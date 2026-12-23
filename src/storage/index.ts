@@ -2,7 +2,7 @@ import { openDatabaseSync } from 'expo-sqlite';
 import type { GpsPoint } from '../core/types';
 import type { Profile, Ride, Storage } from './types';
 
-export type { Profile, Ride } from './types';
+export { distanceOf, type Profile, type Ride } from './types';
 
 // GPS 값은 받는 즉시 여기에 쌓인다. 앱이 꺼져도 기록이 남고, 화면은 이 값을 읽어서 계산한다.
 const db = openDatabaseSync('rides.db');
@@ -46,7 +46,7 @@ const toRide = (r: RideRow): Ride => ({
 export const storage: Storage = {
   getProfile() {
     const row = db.getFirstSync<{ value: string }>("SELECT value FROM settings WHERE key = 'profile'");
-    return row ? (JSON.parse(row.value) as Profile) : { name: '', photo: null };
+    return { name: '', handle: '', photo: null, ...(row && (JSON.parse(row.value) as Partial<Profile>)) };
   },
   saveProfile(profile) {
     db.runSync("INSERT OR REPLACE INTO settings (key, value) VALUES ('profile', ?)", JSON.stringify(profile));

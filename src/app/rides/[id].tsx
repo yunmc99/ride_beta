@@ -58,7 +58,7 @@ export default function RideDetail() {
           top={insets.top + 30}
         />
         <Pressable
-          onPress={() => router.dismissTo('/')}
+          onPress={() => router.dismissTo('/activity')}
           accessibilityRole="button"
           hitSlop={14}
           style={[styles.back, { top: insets.top + 10 }]}
@@ -147,7 +147,7 @@ export default function RideDetail() {
           onPress={() => {
             if (!confirming) return setConfirming(true);
             storage.deleteRide(id);
-            router.dismissTo('/');
+            router.dismissTo('/activity');
           }}
           accessibilityRole="button"
         >

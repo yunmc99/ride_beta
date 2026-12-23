@@ -1,12 +1,12 @@
 import type { GpsPoint } from '../core/types';
 import type { Profile, Ride, Storage } from './types';
 
-export type { Profile, Ride } from './types';
+export { distanceOf, type Profile, type Ride } from './types';
 
 // 웹은 화면 미리보기용이라 메모리에만 둔다. 새로고침하면 사라진다.
 const rides = new Map<number, Ride>();
 const points = new Map<number, GpsPoint[]>();
-let profile: Profile = { name: '', photo: null };
+let profile: Profile = { name: '', handle: '', photo: null };
 
 export const storage: Storage = {
   getProfile: () => profile,

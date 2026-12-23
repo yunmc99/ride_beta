@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,8 +5,9 @@ import { pickPhoto, removePhoto } from '../profile/photo';
 import { storage, type Profile } from '../storage';
 import { Avatar } from '../ui/Avatar';
 import { color } from '../ui/theme';
+import { TopBar } from '../ui/TopBar';
 
-export default function ProfileScreen() {
+export default function Settings() {
   const insets = useSafeAreaInsets();
   const [profile, setProfile] = useState<Profile>(() => storage.getProfile());
   const [failed, setFailed] = useState(false);
@@ -33,14 +33,11 @@ export default function ProfileScreen() {
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40, paddingHorizontal: 24 }}
+      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40, paddingHorizontal: 24 }}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
-      <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={14} style={styles.back}>
-        <Text style={styles.backText}>‹ 뒤로</Text>
-      </Pressable>
-      <Text style={styles.title}>내 프로필</Text>
+      <TopBar title="Settings" />
 
       <Pressable
         onPress={changePhoto}
@@ -77,6 +74,24 @@ export default function ProfileScreen() {
         accessibilityLabel="이름"
       />
 
+      <Text style={styles.label}>아이디</Text>
+      <TextInput
+        style={styles.input}
+        value={profile.handle}
+        onChangeText={(text) => save({ ...profile, handle: text.toLowerCase().replace(/[^a-z0-9_]/g, '') })}
+        placeholder="영어, 숫자, _"
+        placeholderTextColor={color.inkSoft}
+        maxLength={15}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="done"
+        accessibilityLabel="아이디"
+      />
+      <Text style={styles.note}>아직은 이 휴대폰에만 저장돼요. 로그인이 추가되면 다른 사람과 겹치는지 확인합니다.</Text>
+
+      <Text style={styles.label}>비밀번호</Text>
+      <Text style={styles.later}>로그인이 추가되면 여기서 설정할 수 있어요.</Text>
+
       <Text style={styles.label}>팀 지도에서 보일 모습</Text>
       <View style={styles.preview}>
         <Avatar profile={profile} size={56} />
@@ -90,10 +105,8 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.snow },
-  back: { alignSelf: 'flex-start', paddingVertical: 8, marginBottom: 12 },
-  backText: { fontSize: 17, fontWeight: '600', color: color.ink },
-  title: { fontSize: 26, fontWeight: '800', color: color.ink },
-  photo: { alignItems: 'center', gap: 12, marginTop: 28 },
+  later: { fontSize: 16, lineHeight: 24, color: color.inkSoft },
+  photo: { alignItems: 'center', gap: 12, marginTop: 16 },
   link: { fontSize: 17, fontWeight: '600', color: color.ink, textDecorationLine: 'underline' },
   remove: { fontSize: 15, color: color.inkSoft, textAlign: 'center', marginTop: 12 },
   error: { fontSize: 15, color: color.danger, textAlign: 'center', marginTop: 10 },
